@@ -118,10 +118,10 @@ function showMessage(title, msg) {
 function showWaiting() {
   stopWaitingAnimation();
   var frame = 0;
-  var labels = ["Waiting.  ", "Waiting.. ", "Waiting..."];
+  var labels = [modHS.t("bp.waitingFirst"), modHS.t("bp.waitingSecond"), modHS.t("common.waiting")];
   layout = new Layout({
     type: "v", c: [
-      { type: "txt", font: "12x20:2", label: "Blood\nPressure", fillx: 1 },
+      { type: "txt", font: "12x20:2", label: modHS.t("bp.title"), fillx: 1 },
       { type: "txt", font: "12x20:2", label: labels[frame], id: "waiting", fillx: 1 }
     ]
   }, { lazy: true });
@@ -136,7 +136,7 @@ function showWaiting() {
 
 function showSavedResult(receivedData, savedCount) {
   stopWaitingAnimation();
-  var savedLabel = savedCount > 1 ? "Saved x" + savedCount : "Saved!";
+  var savedLabel = savedCount > 1 ? modHS.t("bp.savedCount", { count: savedCount }) : modHS.t("common.saved");
   layout = new Layout({
     type: "v", c: [
       {
@@ -323,7 +323,7 @@ function exitSoon(delay) {
 function getBP(id) {
   if (!id) {
     log("BP start failed: no paired device id");
-    showMessage("ERROR!", "No BP device paired");
+    showMessage(modHS.t("common.errorTitle"), modHS.t("bp.notPaired"));
     exitSoon();
     return Promise.resolve(false);
   }
@@ -380,7 +380,15 @@ function getBP(id) {
     disconnectDevice(device);
     var msg = e && e.message ? e.message : String(e);
     log("BP failed", msg);
-    showMessage("ERROR!", msg);
+    // Translate controlled failures at the display boundary, preserving raw
+    // errors for security detection and diagnostic logging.
+    if (msg === BP_PAIRING_ERROR) msg = modHS.t("bp.pairingError");
+    else if (msg === "Disconnected") msg = modHS.t("bp.disconnected");
+    else if (msg === "BP measurement timeout") msg = modHS.t("bp.timeout");
+    else if (msg.indexOf("Truncated BP measurement: ") === 0) {
+      msg = modHS.t("bp.truncated", { field: msg.substr("Truncated BP measurement: ".length) });
+    }
+    showMessage(modHS.t("common.errorTitle"), msg);
     exitSoon();
   }
 
@@ -396,7 +404,7 @@ function getBP(id) {
             exitSoon(BP_INDICATION_IDLE_EXIT_MS);
             return;
           }
-          showMessage("ERROR!", "BP disconnected");
+          showMessage(modHS.t("common.errorTitle"), modHS.t("bp.disconnected"));
           exitSoon();
         }
       });

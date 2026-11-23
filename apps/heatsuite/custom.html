@@ -100,6 +100,17 @@
   </div>
   <div class="container apploader-tab" id="settingsContainer">
     <form id="heatsuiteSettings">
+      <div class="form-group">
+        <label class="form-switch">
+          <input type="checkbox" id="installIntlFonts" name="installIntlFonts" disabled>
+          <i class="form-icon"></i> <span id="installIntlFontsLabel">Install international fonts (~2 MB)</span>
+        </label>
+        <label class="form-label" for="interfaceLanguage">Default language</label>
+        <select class="form-select" id="interfaceLanguage" disabled></select>
+        <p class="form-input-hint mb-0">All interface languages are installed. Enable international fonts to select languages that require them. The default language also applies to surveys.</p>
+        <p class="form-input-hint mb-0" id="languagePackStatus" role="status"></p>
+        <p class="form-input-hint mb-0" id="languageFontNote" hidden>International fonts will be installed. International text on task screens still needs font support; survey questions already support it.</p>
+      </div>
       <div class="row pt-2"><strong>Recorder Options:</strong>
         <br>Select what sensor/data you want to record and average each minute:
       </div>
@@ -231,7 +242,7 @@
       <div id="progressElementHeatSuite" style="margin-top:10px; font-weight:bold;"></div>
     </table>
   </div>
-  <p class="p-2 m-2"><button id="upload" class="btn btn-success">Upload</button></p>
+  <p class="p-2 m-2"><button id="upload" class="btn btn-success" disabled>Upload</button></p>
 
   <script src="../../core/lib/customize.js"></script>
   <link href="https://cdn.jsdelivr.net/npm/jsoneditor@latest/dist/jsoneditor.min.css" rel="stylesheet" type="text/css">
@@ -250,6 +261,132 @@
     let selectedProfileSources = {};
     let suppressProfileDirtyTracking = false;
     const PROFILE_API_URL_STORAGE_KEY = "heatsuite__profileApiUrl";
+    let languageCatalogue = [];
+    let languageSelection = { lang: "en_GB" };
+    let internationalFontField;
+    let languageCatalogueReady = false;
+
+    function encodeLanguageJSON(value) {
+      return JSON.stringify(value).replace(/[\u007f-\uffff]/g, function (character) {
+        return "\\u" + character.charCodeAt(0).toString(16).padStart(4, "0");
+      });
+    }
+
+    function normalizeLanguageSelection(catalogue, settings) {
+      settings = settings || {};
+      function canonical(code) {
+        var pack = catalogue.find(function (item) {
+          return item.code === code || item.code.replace(/_INTL$/, "") === code;
+        });
+        return pack ? pack.code : code;
+      }
+      var lang = canonical(settings.lang || "en_GB");
+      var installIntlFonts = settings.installIntlFonts === true;
+      var pack = catalogue.find(function (item) { return item.code === lang; });
+      if (!installIntlFonts && ((pack && pack.requiresIntl) || lang.endsWith("_INTL"))) lang = "en_GB";
+      return { lang: lang, installIntlFonts: installIntlFonts };
+    }
+
+    function prepareLanguageUpload(catalogue, settings) {
+      var selection = normalizeLanguageSelection(catalogue, settings);
+      return { selection: selection, requiresIntl: selection.installIntlFonts };
+    }
+
+    function languageStatus(message, isError) {
+      const status = document.getElementById("languagePackStatus");
+      status.textContent = message;
+      status.className = "form-input-hint mb-0" + (isError ? " text-error" : "");
+    }
+
+    function setLanguageSettings(settings) {
+      if (settings.lang !== undefined) languageSelection.lang = settings.lang || "en_GB";
+      if (settings.installIntlFonts !== undefined) languageSelection.installIntlFonts = settings.installIntlFonts === true;
+      if (languageCatalogueReady) {
+        languageSelection = normalizeLanguageSelection(languageCatalogue, languageSelection);
+        renderLanguageOptions();
+      }
+    }
+
+    function renderLanguageOptions() {
+      const select = document.getElementById("interfaceLanguage");
+      const fonts = document.getElementById("installIntlFonts");
+      fonts.checked = languageSelection.installIntlFonts;
+      fonts.disabled = false;
+      select.innerHTML = "";
+      languageCatalogue.forEach(pack => {
+        const option = document.createElement("option");
+        option.value = pack.code;
+        option.disabled = pack.requiresIntl && !languageSelection.installIntlFonts;
+        option.textContent = pack.name + (option.disabled ? " (requires international fonts)" : "");
+        select.appendChild(option);
+      });
+      // Preserve a survey-only locale loaded from the watch or a settings profile.
+      if (!languageCatalogue.some(pack => pack.code === languageSelection.lang)) {
+        const option = document.createElement("option");
+        option.value = languageSelection.lang;
+        option.textContent = languageSelection.lang + " (English interface fallback)";
+        select.appendChild(option);
+      }
+      select.value = languageSelection.lang;
+      select.disabled = false;
+      document.getElementById("languageFontNote").hidden = !languageSelection.installIntlFonts;
+    }
+
+    function initLanguageControls() {
+      document.getElementById("installIntlFonts").addEventListener("change", event => {
+        setLanguageSettings({ installIntlFonts: event.target.checked });
+        autosaveSettings();
+      });
+      document.getElementById("interfaceLanguage").addEventListener("change", event => {
+        setLanguageSettings({ lang: event.target.value });
+        autosaveSettings();
+      });
+    }
+
+    async function loadLanguageCatalogue() {
+      try {
+        const definitionResponse = await fetch("settings-definition.json", { cache: "no-store" });
+        if (!definitionResponse.ok) throw new Error("Could not load settings definition");
+        const definition = await definitionResponse.json();
+        internationalFontField = definition.fields && definition.fields.installIntlFonts;
+        if (!internationalFontField || internationalFontField.type !== "boolean" ||
+            typeof internationalFontField.default !== "boolean" || typeof internationalFontField.label !== "string") {
+          throw new Error("Invalid international font setting definition");
+        }
+        document.getElementById("installIntlFontsLabel").textContent = internationalFontField.label;
+        if (languageSelection.installIntlFonts === undefined) {
+          languageSelection.installIntlFonts = internationalFontField.default;
+        }
+        const response = await fetch("languages.json", { cache: "no-store" });
+        if (!response.ok) throw new Error("Could not load language packs (" + response.status + ")");
+        const locales = await response.json();
+        if (!Array.isArray(locales) || locales.some(locale =>
+          typeof locale !== "string" || !/^[a-z]{2}_[A-Z]{2}$/.test(locale))) {
+          throw new Error("Invalid language list");
+        }
+        const files = [...new Set(locales)].sort().map(locale => "heatsuite.lang." + locale + ".json");
+        const catalogue = await Promise.all(files.map(async file => {
+          const dictionaryResponse = await fetch(file, { cache: "no-store" });
+          if (!dictionaryResponse.ok) throw new Error("Could not load " + file + " (" + dictionaryResponse.status + ")");
+          const dictionary = await dictionaryResponse.json();
+          if (!dictionary || typeof dictionary !== "object" || Array.isArray(dictionary)) {
+            throw new Error("Invalid language dictionary: " + file);
+          }
+          const locale = file.slice("heatsuite.lang.".length, -".json".length);
+          const requiresIntl = dictionary["language.requiresIntl"] === true;
+          return { code: locale + (requiresIntl ? "_INTL" : ""),
+            name: dictionary["language.name"] || locale, file, requiresIntl };
+        }));
+        if (!catalogue.some(pack => pack.code === "en_GB")) throw new Error("English fallback dictionary is missing");
+        languageCatalogue = catalogue;
+        languageCatalogueReady = true;
+        setLanguageSettings(languageSelection);
+        languageStatus("All interface languages will be installed. International fonts are optional (~2 MB).");
+        document.getElementById("upload").disabled = false;
+      } catch (error) {
+        languageStatus(error.message + ". Reload this page to try again.", true);
+      }
+    }
     //default Schema
     let heatsuite__taskFile_defaultSchema = [
       {
@@ -420,11 +557,14 @@
           data[field] = data[field] !== undefined ? [data[field]] : [];
         }
       });
+      data.lang = languageSelection.lang;
+      data.installIntlFonts = languageSelection.installIntlFonts === true;
       return data;
     }    
     function fillFormFromJson(form, data) {
       for (let [name, value] of Object.entries(data)) {
         if (name === "filePrefix") continue;
+        if (name === "lang" || name === "languagePacks" || name === "installIntlFonts") continue;
         const fields = form.querySelectorAll(`[name="${name}"]`);
         if (!fields.length) {
           extraWatchSettings[name] = value;
@@ -444,6 +584,7 @@
           }
         });
       }
+      setLanguageSettings(data);
     }
 
     //parse binary data
@@ -819,6 +960,7 @@
     function resetSettingsForm(form) {
       form.reset();
       extraWatchSettings = {};
+      setLanguageSettings({ lang: "en_GB", installIntlFonts: internationalFontField ? internationalFontField.default : false });
     }
     function applySettingsProfile(data, profile) {
       const settingsForm = document.getElementById('heatsuiteSettings');
@@ -952,7 +1094,7 @@
           file: filename,
           deploymentId: profile ? profile.key || profile.slug || key + "-profile-" + stamp : key + "-bangleapps-" + stamp,
           source: profile ? "profile-api" : "bangleapps",
-          updatedAt: now
+          assignedAt: Math.floor(now / 1000)
         };
       }
       return {
@@ -1058,6 +1200,8 @@
       if (storedSettings) { //lets fill form:
         fillFormFromJson(settingsForm, JSON.parse(storedSettings));
       }
+      initLanguageControls();
+      loadLanguageCatalogue();
       //initialize both JsonEditors for tasks and surveys
       initJsonEditor({
         elementId: 'heatsuite_taskFile_editor',
@@ -1074,33 +1218,43 @@
     };
 
     // When the 'upload' button is clicked...
-    document.getElementById("upload").addEventListener("click", function () {
-      const form = document.getElementById('heatsuiteSettings');
-      let finalSettings = Object.assign({}, formDataToJson(form), extraWatchSettings);
-      finalSettings.filePrefix = getCurrentFilePrefix();
-      //TO DO VALIDATE jsonEditors!
-      var appDeps = { "bthrm":"app", "gpssetup" : "app", "coretemp":"app" };
-      var surveyObj = editors['heatsuite__surveyFile'].editor.get();
-      var supported = surveyObj && surveyObj.supported;
-      if (supported && Object.keys(supported).some(key => key.endsWith("_INTL"))) {
-        appDeps.fontall = "app";
+    document.getElementById("upload").addEventListener("click", async function () {
+      if (!languageCatalogueReady) return;
+      const uploadButton = document.getElementById("upload");
+      uploadButton.disabled = true;
+      try {
+        const form = document.getElementById('heatsuiteSettings');
+        let finalSettings = Object.assign({}, formDataToJson(form), extraWatchSettings);
+        finalSettings.filePrefix = getCurrentFilePrefix();
+        //TO DO VALIDATE jsonEditors!
+        var appDeps = { "bthrm":"app", "gpssetup" : "app", "coretemp":"app" };
+        var surveyObj = editors['heatsuite__surveyFile'].editor.get();
+        const languages = prepareLanguageUpload(languageCatalogue, finalSettings);
+        finalSettings.lang = languages.selection.lang;
+        finalSettings.installIntlFonts = languages.selection.installIntlFonts;
+        delete finalSettings.languagePacks;
+        if (languages.requiresIntl) appDeps.fontall = "app";
+        var surveyJson = encodeLanguageJSON(surveyObj);
+        var taskObj = editors['heatsuite__taskFile'].editor.get();
+        var manifest = buildManifest(watchManifest);
+        var opts = {
+          dependencies: appDeps,
+          storage: [
+            { 'name': "heatsuite.settings.json", content: JSON.stringify(finalSettings) },
+            { "name": "heatsuite.tasks.json", content: JSON.stringify(taskObj) },
+            { "name": "heatsuite.survey.json", content: surveyJson },
+            { "name": MANIFEST_JSON, content: JSON.stringify(manifest) },
+          ]
+        };
+        localStorage.setItem("heatuite__settings", JSON.stringify(finalSettings));
+        localStorage.setItem("heatsuite__taskFile", JSON.stringify(taskObj));
+        localStorage.setItem("heatsuite__surveyFile", JSON.stringify(surveyObj));
+        sendCustomizedApp(opts);
+      } catch (error) {
+        languageStatus("Upload could not start: " + error.message, true);
+      } finally {
+        uploadButton.disabled = false;
       }
-      var surveyJson = JSON.stringify(surveyObj).replace(/[\u007F-\uFFFF]/g, c => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0")); //fix for international fonts
-      var taskObj = editors['heatsuite__taskFile'].editor.get();
-      var manifest = buildManifest(watchManifest);
-      var opts = {
-        dependencies: appDeps,
-        storage: [
-          { 'name': "heatsuite.settings.json", content: JSON.stringify(finalSettings) },
-          { "name": "heatsuite.tasks.json", content: JSON.stringify(taskObj) },
-          { "name": "heatsuite.survey.json", content: surveyJson },
-          { "name": MANIFEST_JSON, content: JSON.stringify(manifest) },
-        ]
-      };
-      localStorage.setItem("heatuite__settings", JSON.stringify(finalSettings));
-      localStorage.setItem("heatsuite__taskFile", JSON.stringify(taskObj));
-      localStorage.setItem("heatsuite__surveyFile", JSON.stringify(surveyObj));
-      sendCustomizedApp(opts);
     });
 
   </script>

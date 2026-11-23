@@ -46,7 +46,7 @@ function saveUrineData(color) {
     {
       type: "txt",
       font: "Vector:30",
-      label: "Saved!"
+      label: modHS.t("common.saved")
     }]
   });
   layout.render();

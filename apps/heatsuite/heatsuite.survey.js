@@ -7,6 +7,7 @@ Bangle.setOptions({ backlightTimeout:30000, lockTimeout:30000 });
 var survey = require("Storage").readJSON("heatsuite.survey.json", true);
 EMASurvey.init({
   surveyObj   : survey,
+  translate   : modHS.t,
   getSettings : function(){ return modHS.getSettings(); }, 
   getCache    : function(){ return modHS.getCache(); },    
   save        : function(k,f,e){ modHS.saveDataToFile(k,f,e); }, 

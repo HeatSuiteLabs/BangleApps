@@ -3,6 +3,9 @@
     var modHS = require('HSModule');
     var settingsJSON = "heatsuite.settings.json";
     var studyTasksJSON = "heatsuite.tasks.json";
+    var storage = require('Storage');
+    var definition;
+    var settings;
     var BP_SERVICE_UUID = "1810";
     var BP_DATE_TIME_UUID = "2A08";
     var pairingFilters = {
@@ -88,21 +91,122 @@
         });
     }
 
-    function writeSettings(key, value) {
-        var s = require('Storage').readJSON(settingsJSON, true) || {};
-        s[key] = value;
-        require('Storage').writeJSON(settingsJSON, s);
-        settings = readSettings();
-        if (global.WIDGETS && WIDGETS["heatsuite"]) WIDGETS["heatsuite"].changed(); //redraw widget on settings update if open
+    function readObject(file) {
+        var value = storage.readJSON(file, true);
+        return value && typeof value === "object" && !Array.isArray(value) ? value : {};
     }
 
-    function writeSettingsBatch(values) {
-        var s = require('Storage').readJSON(settingsJSON, true) || {};
-        Object.keys(values).forEach(function (key) {
-            s[key] = values[key];
+    function readDefinition() {
+        var d = readObject("heatsuite.settingsdef.json");
+        if (d.schemaVersion !== 1 || !d.fields || typeof d.fields !== "object" || Array.isArray(d.fields) ||
+            !d.groups || typeof d.groups !== "object" || Array.isArray(d.groups)) return;
+        if (!["main", "recorders", "gps", "highAcc", "debug"].every(function (key) {
+            return d.groups[key] && typeof d.groups[key].title === "string";
+        })) return;
+        var valid = Object.keys(d.fields).every(function (key) {
+            var f = d.fields[key];
+            if (!f || ["boolean", "integer", "array", "string"].indexOf(f.type) < 0) return false;
+            if (!f.watch) return true;
+            if (!d.groups[f.watch.group] || typeof f.watch.label !== "string" || !f.watch.label ||
+                typeof f.watch.order !== "number" || !isFinite(f.watch.order)) return false;
+            if (f.type === "boolean") return typeof f.default === "boolean";
+            if (f.type === "integer") return [f.default, f.min, f.max, f.step].every(function (value) {
+                return typeof value === "number" && isFinite(value) && Math.floor(value) === value;
+            }) && f.min <= f.default && f.default <= f.max && f.step > 0 && (f.default - f.min) % f.step === 0;
+            return f.type === "array" && Array.isArray(f.default) && Array.isArray(f.choices) &&
+                f.choices.every(function (choice) { return choice && typeof choice.value === "string" && typeof choice.label === "string"; });
         });
-        require('Storage').writeJSON(settingsJSON, s);
+        return valid ? d : undefined;
+    }
+
+    function writeSettings(key, value) {
+        var values = {};
+        values[key] = value;
+        writeSettingsBatch(values, true);
+    }
+
+    // Pairing batches retain their existing explicit BLE restore sequence.
+    function writeSettingsBatch(values, notifyWidget) {
+        var saved = readObject(settingsJSON);
+        Object.keys(values).forEach(function (key) {
+            if (values[key] === undefined) delete saved[key];
+            else saved[key] = values[key];
+        });
+        storage.writeJSON(settingsJSON, saved);
         settings = readSettings();
+        if (notifyWidget && global.WIDGETS && global.WIDGETS.heatsuite) global.WIDGETS.heatsuite.changed();
+    }
+
+    function fieldValue(field, value) {
+        if (field.type === "boolean") {
+            if (value === "true") return true;
+            if (value === "false") return false;
+            return typeof value === "boolean" ? value : field.default;
+        }
+        if (field.type === "integer") {
+            var number = typeof value === "string" && value.trim() ? Number(value) : value;
+            return typeof number === "number" && isFinite(number) && Math.floor(number) === number &&
+                number >= field.min && number <= field.max && (number - field.min) % field.step === 0 ? number : field.default;
+        }
+        if (field.type === "array") return Array.isArray(value) ? value.slice() : field.default.slice();
+        return value === undefined ? field.default : value;
+    }
+
+    function visible(condition) {
+        return !condition || Object.keys(condition).every(function (key) { return settings[key] === condition[key]; });
+    }
+
+    function addFields(menu, group) {
+        if (!definition) return;
+        Object.keys(definition.fields).filter(function (key) {
+            var f = definition.fields[key];
+            return f.watch && f.watch.group === group && visible(f.visibleWhen);
+        }).sort(function (a, b) {
+            return definition.fields[a].watch.order - definition.fields[b].watch.order;
+        }).forEach(function (key) {
+            var field = definition.fields[key];
+            if (field.type === "array") {
+                field.choices.forEach(function (choice) {
+                    menu[choice.label] = {
+                        value: settings[key].indexOf(choice.value) >= 0,
+                        onchange: function (enabled) {
+                            if (typeof enabled !== "boolean") return;
+                            // Read fresh values; preserve unrecognized future recorder entries.
+                            var current = readSettings()[key].filter(function (value) { return value !== choice.value; });
+                            if (enabled) current.push(choice.value);
+                            writeSettings(key, current);
+                        }
+                    };
+                });
+                return;
+            }
+            var entry = {
+                value: settings[key],
+                onchange: function (value) {
+                    // Menu callbacks must not store invalid types/ranges.
+                    if ((field.type === "boolean" && typeof value !== "boolean") ||
+                        (field.type === "integer" && (typeof value !== "number" || fieldValue(field, value) !== value))) return;
+                    writeSettings(key, value);
+                    var affectsVisibility = Object.keys(definition.fields).some(function (other) {
+                        var c = definition.fields[other].visibleWhen;
+                        return c && c[key] !== undefined;
+                    });
+                    if (affectsVisibility) E.showMenu(group === "main" ? mainMenuSettings() : fieldMenu(group));
+                }
+            };
+            if (field.type === "integer") {
+                entry.min = field.min; entry.max = field.max; entry.step = field.step;
+            }
+            menu[field.watch.label] = entry;
+        });
+    }
+
+    function fieldMenu(group) {
+        settings = readSettings();
+        var menu = { '< Back': function () { E.showMenu(mainMenuSettings()); } };
+        menu[''] = { title: definition.groups[group].title };
+        addFields(menu, group);
+        return menu;
     }
 
     function getWidget() {
@@ -134,15 +238,20 @@
     }
 
     function readSettings() {
-        var out = Object.assign(
-            require('Storage').readJSON("heatsuite.default.json", true) || {},
-            require('Storage').readJSON(settingsJSON, true) || {}
-        );
-        out.StudyTasks = require('Storage').readJSON(studyTasksJSON, true) || [];
+        var out = Object.assign({}, readObject("heatsuite.default.json"));
+        if (definition) Object.keys(definition.fields).forEach(function (key) {
+            var f = definition.fields[key];
+            if (f.default !== undefined) out[key] = f.default;
+        });
+        Object.assign(out, readObject(settingsJSON));
+        if (definition) Object.keys(definition.fields).forEach(function (key) {
+            var f = definition.fields[key];
+            if (f.watch) out[key] = fieldValue(f, out[key]);
+        });
+        out.StudyTasks = storage.readJSON(studyTasksJSON, true);
         if (!Array.isArray(out.StudyTasks)) out.StudyTasks = [];
         return out;
     }
-    var settings = readSettings();
 
     /*---- PAIRING FUNCTIONS FOR DEVICES ----*/
     function BPPair(id, name) {
@@ -282,216 +391,124 @@
         return menu;
     }
 
-    function recordMenu(){
-      settings = readSettings();
-      function updateRecorder(name, v){
-        var r = settings.record;
-        r = r.filter(item => item !== name);
-        if (v) r.push(name);
-        settings.record = r;
-        writeSettings("record", r);
-      }
-
-      var menu = { '< Back': function () { E.showMenu(mainMenuSettings()); } };
-      menu[''] = { 'title': 'Recorder' };
-
-      var recorderOptions = {
-        'hrm' : 'Optical HR',
-        'steps' : "Steps",
-        'bat' : 'Battery',
-        'movement': 'Movement',
-        'acc':'Accelerometry',
-        'baro':'Temp/Pressure',
-        'bthrm': 'BT HRM',
-        'CORESensor':'CORE Sensor'
-      };
-
-      Object.keys(recorderOptions).forEach(function(k){
-        var name = recorderOptions[k];
-        menu[name] = {
-          value: settings.record.includes(k),
-          onchange: updateRecorder.bind(null, String(k))
-        };
-      });
-
-      menu['High Acc'] = {
-        value: settings.highAcc || false,
-        onchange: function(v){
-          settings.highAcc = v;
-          writeSettings("highAcc", v);
-        }
-      };
-
-      return menu;
-    }
-
     function mainMenuSettings() {
         settings = readSettings();
-        var menu = {
-            '': { 'title': 'Main' },
-            '< Back': back
-        };
-        
-        menu['Recorders'] = function () {E.showMenu(recordMenu()) };
-        menu['Devices'] = function () { E.showMenu(deviceSettings()) };
-        menu['GPS'] = function () { E.showMenu(gpsSettings()) };
-        menu['Language'] = function () { E.showMenu(languageMenu()) };
-        menu['Swipe Launch'] = {
-            value: settings.swipeOpen || false,
-            onchange: v => {
-                settings.swipeOpen = v;
-                writeSettings("swipeOpen", v);
+        var menu = { '': { title: 'Main' }, '< Back': back };
+        if (definition) {
+            menu.Recorders = function () { E.showMenu(fieldMenu("recorders")); };
+            menu.GPS = function () { E.showMenu(fieldMenu("gps")); };
+            if (visible(definition.groups.highAcc.visibleWhen)) {
+                menu['High Acc'] = function () { E.showMenu(fieldMenu("highAcc")); };
             }
-        };
-        if(settings.highAcc != undefined && settings.highAcc){
-            menu['High Acc'] = function () { E.showMenu(HighAccSettings()) };
+            addFields(menu, "main");
+            menu.Debug = function () { E.showMenu(fieldMenu("debug")); };
+        } else {
+            menu['Settings unavailable'] = function () {
+                E.showAlert("Reinstall HeatSuite to restore its settings definition.", "Settings")
+                    .then(function () { E.showMenu(mainMenuSettings()); });
+            };
         }
-        menu['Survey Random'] = {
-            value: settings.surveyRandomize || false,
-            onchange: v => {
-                settings.GPS = v;
-                writeSettings("surveyRandomize", v);
-            }
-        };
-        menu['HRM Interval'] = {
-            value: settings.HRMInterval || 0,
-            min: 0, max: 60,
-            onchange: v => {
-                settings.HRMInterval = v;
-                writeSettings("HRMInterval", v);
-            }
-        };
-        menu['Restart BLE'] = function () {
-            E.showPrompt("Restart Bluetooth?").then((r) => {
-                if (r) {
-                    NRF.disconnect()
-                    NRF.restart();
-                }
-                E.showMenu(mainMenuSettings());
-            });
-        };
-        menu['Clear Cache'] = function () {
-            E.showPrompt("Clear Cache?").then((r) => {
-                if (r) {
-                    require('Storage').writeJSON("heatsuite.cache.json", {});
-                }
-                E.showMenu(mainMenuSettings());
-            });
-        }
-        menu['Clear Study ID'] = function () {
-            E.showPrompt("Clear study ID (includes ignored)?").then((r) => {
-                if (r) {
-                    writeSettings("studyID", undefined);
-                    writeSettings("studyIDIgnore", []);
-                }
-                E.showMenu(mainMenuSettings());
-            });
-        }
-        menu['Notifications'] = {
-            value: settings.notifications || false,
-            onchange: v => {
-                settings.notifications = v;
-                writeSettings("notifications", v);
-            }
-        };
-        menu['Debug'] = function () { E.showMenu(debugMenu()) };
+        menu.Devices = function () { settings = readSettings(); E.showMenu(deviceSettings()); };
+        menu.Language = function () { E.showMenu(languageMenu()); };
+        menu.Maintenance = function () { E.showMenu(maintenanceMenu()); };
         return menu;
     }
-    function debugMenu(){
-        var menu = {
-            '': { 'title': 'Debug' },
-            '< Back': function () { E.showMenu(mainMenuSettings()); }
-        }; 
-        menu['Console'] = {
-            value: settings.DEBUG || false,
-            onchange: v => {
-                settings.DEBUG = v;
-            writeSettings("DEBUG", v);
+
+    function maintenanceMenu() {
+        return {
+            '': { title: 'Maintenance' },
+            '< Back': function () { E.showMenu(mainMenuSettings()); },
+            'Restart BLE': function () {
+                E.showPrompt("Restart Bluetooth?").then(function (confirmed) {
+                    if (confirmed) { NRF.disconnect(); NRF.restart(); }
+                    E.showMenu(maintenanceMenu());
+                });
+            },
+            'Clear Cache': function () {
+                E.showPrompt("Clear Cache?").then(function (confirmed) {
+                    if (confirmed) storage.writeJSON("heatsuite.cache.json", {});
+                    E.showMenu(maintenanceMenu());
+                });
+            },
+            'Clear Study ID': function () {
+                E.showPrompt("Clear study ID (includes ignored)?").then(function (confirmed) {
+                    if (confirmed) writeSettingsBatch({studyID: undefined, studyIDIgnore: []}, true);
+                    E.showMenu(maintenanceMenu());
+                });
             }
         };
-        menu['Log (file)'] = {
-            value: settings.SAVE_DEBUG || false,
-            onchange: v => {
-                settings.SAVE_DEBUG = v;
-                writeSettings("SAVE_DEBUG", v);
-            }
-        };
-        return menu;
-    }
-    function HighAccSettings(){
-        var menu = {
-            '': { 'title': 'High Acc' },
-            '< Back': function () { E.showMenu(mainMenuSettings()); }
-        }; 
-        menu['Interval'] = {
-            value: settings.AccLogInt || 5,
-            min: 1, max: 60,
-            onchange: v => {
-                settings.AccLogInt = v;
-                writeSettings("AccLogInt", v);
-            }
-        };
-        menu['Rec/File'] = {
-            value: settings.BinMaxRecords || 6000,
-            min: 100, max: 12000, step: 100,
-            onchange: v => {
-                settings.BinMaxRecords = v;
-                writeSettings("BinMaxRecords", v);
-            }
-        };
-        return menu;
-    }
-    function gpsSettings() {
-        var menu = {
-            '': { 'title': 'GPS' },
-            '< Back': function () { E.showMenu(mainMenuSettings()); }
-        };
-        menu['GPS'] = {
-            value: settings.GPS || false,
-            onchange: v => {
-                settings.GPS = v;
-                writeSettings("GPS", v);
-            }
-        };
-        menu['Scan Time (min)'] = {
-            value: settings.GPSScanTime || 1,
-            min: 0, max: 60,
-            onchange: v => {
-                settings.GPSScanTime = v;
-                writeSettings("GPSScanTime", v);
-            }
-        };
-        menu['Interval (min)'] = {
-            value: settings.GPSInterval || 10,
-            min: 0, max: 180,
-            onchange: v => {
-                settings.GPSInterval = v;
-                writeSettings("GPSInterval", v);
-            }
-        };
-        menu['Adaptive (min)'] = {
-            value: settings.GPSAdaptiveTime || 2,
-            min: 0, max: 60,
-            onchange: v => {
-                settings.GPSAdaptiveTime = v;
-                writeSettings("GPSAdaptiveTime", v);
-            }
-        };
-        return menu;
     }
 
     function languageMenu() {
         var menu = { '< Back': function () { E.showMenu(mainMenuSettings()); } };
         menu[''] = { 'title': 'Language' };
-        var surveySettings = require('Storage').readJSON("heatsuite.survey.json", true) || {};
-
-        Object.keys(surveySettings.supported).forEach(key => {
-            //var id = surveySettings.supported[key];
-            menu[key] = function () {
-                E.showPrompt("Set " + key + "?").then((r) => {
-                    if (r) {
-                        writeSettings('lang', key);
-                    }
+        var storage = require('Storage');
+        var languageNames = {};
+        var internationalLanguages = [];
+        var hasIntlFont = typeof Graphics !== "undefined" && Graphics.prototype.setFontIntl !== undefined;
+        var languages = [];
+        // International packs can be installed independently of a survey.
+        storage.list(/^heatsuite\.lang\.[a-z]{2}_[A-Z]{2}\.json$/).forEach(function (file) {
+            var dictionary = readObject(file);
+            if (typeof dictionary["language.name"] !== "string" || !dictionary["language.name"].trim() ||
+                (dictionary["language.requiresIntl"] !== undefined && typeof dictionary["language.requiresIntl"] !== "boolean")) return;
+            var code = file.slice("heatsuite.lang.".length, -".json".length);
+            if (typeof dictionary["language.name"] === "string" && dictionary["language.name"].trim()) {
+                languageNames[code] = dictionary["language.name"];
+            }
+            if (dictionary["language.requiresIntl"] !== true) languages.push(code);
+            else {
+                internationalLanguages.push(code);
+                if (hasIntlFont) languages.push(code + "_INTL");
+            }
+        });
+        var allowed = storage.readJSON(definition ? definition.languagesFile : "heatsuite.languages.json", true);
+        if (definition && !Array.isArray(allowed)) {
+            languages = [];
+            menu['Languages unavailable'] = function () {
+                E.showAlert("Reinstall HeatSuite to restore its language list.", "Languages")
+                    .then(function () { E.showMenu(mainMenuSettings()); });
+            };
+        }
+        else if (Array.isArray(allowed)) languages = languages.filter(function (code) {
+            return allowed.indexOf(code.replace(/_INTL$/, "")) >= 0;
+        });
+        if (languages.indexOf("en_GB") < 0) {
+            languages = [];
+            menu['Language files missing'] = function () {
+                E.showAlert("Reinstall HeatSuite to restore its language files.", "Languages")
+                    .then(function () { E.showMenu(mainMenuSettings()); });
+            };
+        }
+        // The catalogue limits interface packs, not survey translations. Keep
+        // survey-only locales selectable with the translator's English fallback.
+        if (languages.indexOf("en_GB") >= 0) {
+            var survey = readObject("heatsuite.survey.json");
+            var supported = survey.supported;
+            var codes = Array.isArray(supported) ? supported :
+                (supported && typeof supported === "object" ? Object.keys(supported) : []);
+            codes.forEach(function (code) {
+                if (typeof code !== "string" || !/^[a-z]{2}_[A-Z]{2}(_INTL)?$/.test(code)) return;
+                var base = code.replace(/_INTL$/, "");
+                // Also recognise dictionary metadata when a survey omits _INTL.
+                if (internationalLanguages.indexOf(base) >= 0) code = base + "_INTL";
+                if (/_INTL$/.test(code) && !hasIntlFont) return;
+                if (languages.indexOf(code) < 0) languages.push(code);
+                var name = !Array.isArray(supported) && supported[code];
+                if (!name && !Array.isArray(supported)) name = supported[base];
+                if (!languageNames[base] && typeof name === "string" && name.trim()) {
+                    languageNames[base] = name;
+                }
+            });
+        }
+        var current = readObject(settingsJSON).lang || require("locale").name || "en_GB";
+        menu.Current = { value: current };
+        languages.sort().forEach(function (key) {
+            var label = languageNames[key.replace(/_INTL$/, "")] || key;
+            if (menu[label] !== undefined) label += " (" + key + ")";
+            menu[label] = function () {
+                E.showPrompt("Set " + label + "?").then(function (confirmed) {
+                    if (confirmed) writeSettings('lang', key);
                     E.showMenu(mainMenuSettings());
                 });
             };
@@ -558,5 +575,8 @@
         });
     }
     
+    // Espruino does not hoist function declarations: initialize after all helpers.
+    definition = readDefinition();
+    settings = readSettings();
     E.showMenu(mainMenuSettings());
 })

@@ -1,7 +1,7 @@
 { "id": "heatsuite",
   "name": "HeatSuite",
   "shortName":"HeatSuite",
-  "version":"0.18",
+  "version":"0.19",
   "author": "nravanelli",
   "description": "The smartwatch software to integrate with HeatSuite",
   "icon": "icon.png",
@@ -16,10 +16,14 @@
   "storage": [
     {"name":"heatsuite.img","url":"app-icon.js","evaluate":true},
     {"name":"HSModule","url":"heatsuite.module.js"},
+    {"name":"heatsuite.lang.en_GB.json","url":"heatsuite.lang.en_GB.json"},
+    {"name":"heatsuite.lang.zh_CN.json","url":"heatsuite.lang.zh_CN.json"},
     {"name":"survey","url":"heatsuite.surveylib.js"},
     {"name":"heatsuite.app.js","url":"heatsuite.app.js"},
     {"name":"heatsuite.settings.js","url":"heatsuite.settings.js"},
     {"name":"heatsuite.default.json","url":"default.json"},
+    {"name":"heatsuite.settingsdef.json","url":"settings-definition.json"},
+    {"name":"heatsuite.languages.json","url":"languages.json"},
     {"name":"heatsuite.wid.js","url":"heatsuite.wid.js"},
     {"name":"heatsuite.survey.js","url":"heatsuite.survey.js"},
     {"name":"heatsuite.5sts.js","url":"heatsuite.5sts.js"},
@@ -29,6 +33,7 @@
     {"name":"heatsuite.urine.js","url":"heatsuite.urine.js"}
   ],
   "data": [
+    {"wildcard":"heatsuite.lang.*.json"},
     {"name":"heatsuite.settings.json"},
     {"name":"heatsuite.tasks.json"},
     {"name":"heatsuite.survey.json"},

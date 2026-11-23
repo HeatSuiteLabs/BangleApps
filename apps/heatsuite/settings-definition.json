@@ -1,0 +1,316 @@
+{
+  "schemaVersion": 1,
+  "id": "heatsuite-settings",
+  "appId": "heatsuite",
+  "appVersion": "0.19",
+  "managedKeys": [
+    "notifications"
+  ],
+  "localKeyPatterns": [
+    "^bt_.*_(id|name)$"
+  ],
+  "languagesFile": "heatsuite.languages.json",
+  "groups": {
+    "main": {
+      "title": "Main"
+    },
+    "recorders": {
+      "title": "Recorder"
+    },
+    "gps": {
+      "title": "GPS"
+    },
+    "highAcc": {
+      "title": "High Acc",
+      "visibleWhen": {
+        "highAcc": true
+      }
+    },
+    "debug": {
+      "title": "Debug"
+    }
+  },
+  "fields": {
+    "record": {
+      "type": "array",
+      "label": "Recorders",
+      "default": [
+        "steps",
+        "hrm",
+        "acc",
+        "bat",
+        "movement",
+        "baro"
+      ],
+      "watch": {
+        "group": "recorders",
+        "label": "Recorders",
+        "order": 0
+      },
+      "items": "string",
+      "choices": [
+        {
+          "value": "hrm",
+          "label": "Optical HR"
+        },
+        {
+          "value": "steps",
+          "label": "Steps"
+        },
+        {
+          "value": "bat",
+          "label": "Battery"
+        },
+        {
+          "value": "movement",
+          "label": "Movement"
+        },
+        {
+          "value": "acc",
+          "label": "Accelerometry"
+        },
+        {
+          "value": "baro",
+          "label": "Temp/Pressure"
+        },
+        {
+          "value": "bthrm",
+          "label": "BT HRM"
+        },
+        {
+          "value": "CORESensor",
+          "label": "CORE Sensor"
+        }
+      ]
+    },
+    "highAcc": {
+      "type": "boolean",
+      "label": "High Acc",
+      "default": false,
+      "watch": {
+        "group": "recorders",
+        "label": "High Acc",
+        "order": 1
+      }
+    },
+    "AccLogInt": {
+      "type": "integer",
+      "label": "Interval",
+      "default": 1,
+      "watch": {
+        "group": "highAcc",
+        "label": "Interval",
+        "order": 0
+      },
+      "min": 1,
+      "max": 60,
+      "step": 1,
+      "unit": "seconds",
+      "visibleWhen": {
+        "highAcc": true
+      }
+    },
+    "BinMaxRecords": {
+      "type": "integer",
+      "label": "Rec/File",
+      "default": 6000,
+      "watch": {
+        "group": "highAcc",
+        "label": "Rec/File",
+        "order": 1
+      },
+      "min": 100,
+      "max": 12000,
+      "step": 100,
+      "visibleWhen": {
+        "highAcc": true
+      }
+    },
+    "GPS": {
+      "type": "boolean",
+      "label": "GPS",
+      "default": false,
+      "watch": {
+        "group": "gps",
+        "label": "GPS",
+        "order": 0
+      }
+    },
+    "GPSScanTime": {
+      "type": "integer",
+      "label": "Scan Time (min)",
+      "default": 2,
+      "watch": {
+        "group": "gps",
+        "label": "Scan Time (min)",
+        "order": 5
+      },
+      "min": 0,
+      "max": 60,
+      "step": 1,
+      "unit": "minutes",
+      "visibleWhen": {
+        "GPS": true
+      }
+    },
+    "GPSInterval": {
+      "type": "integer",
+      "label": "Interval (min)",
+      "default": 10,
+      "watch": {
+        "group": "gps",
+        "label": "Interval (min)",
+        "order": 6
+      },
+      "min": 0,
+      "max": 180,
+      "step": 1,
+      "unit": "minutes",
+      "visibleWhen": {
+        "GPS": true
+      }
+    },
+    "GPSAdaptiveTime": {
+      "type": "integer",
+      "label": "Adaptive (min)",
+      "default": 2,
+      "watch": {
+        "group": "gps",
+        "label": "Adaptive (min)",
+        "order": 7
+      },
+      "min": 0,
+      "max": 60,
+      "step": 1,
+      "unit": "minutes",
+      "visibleWhen": {
+        "GPS": true
+      }
+    },
+    "swipeOpen": {
+      "type": "boolean",
+      "label": "Swipe Launch",
+      "default": true,
+      "watch": {
+        "group": "main",
+        "label": "Swipe Launch",
+        "order": 0
+      }
+    },
+    "surveyRandomize": {
+      "type": "boolean",
+      "label": "Survey Random",
+      "default": false,
+      "watch": {
+        "group": "main",
+        "label": "Survey Random",
+        "order": 1
+      }
+    },
+    "HRMInterval": {
+      "type": "integer",
+      "label": "HRM Interval",
+      "default": 0,
+      "watch": {
+        "group": "main",
+        "label": "HRM Interval",
+        "order": 2
+      },
+      "min": 0,
+      "max": 60,
+      "step": 1
+    },
+    "fallDetect": {
+      "type": "boolean",
+      "label": "Fall Detect",
+      "default": false,
+      "watch": {
+        "group": "main",
+        "label": "Fall Detect",
+        "order": 3
+      }
+    },
+    "notifications": {
+      "type": "boolean",
+      "label": "Notifications",
+      "default": true,
+      "watch": {
+        "group": "main",
+        "label": "Notifications",
+        "order": 4
+      }
+    },
+    "DEBUG": {
+      "type": "boolean",
+      "label": "Console",
+      "default": false,
+      "watch": {
+        "group": "debug",
+        "label": "Console",
+        "order": 0
+      }
+    },
+    "SAVE_DEBUG": {
+      "type": "boolean",
+      "label": "Log (file)",
+      "default": false,
+      "watch": {
+        "group": "debug",
+        "label": "Log (file)",
+        "order": 1
+      }
+    },
+    "filePrefix": {
+      "type": "string",
+      "label": "File prefix",
+      "default": "htst",
+      "localOnly": true
+    },
+    "lang": {
+      "type": "string",
+      "label": "Language",
+      "localOnly": true,
+      "choicesSource": "installedLanguageCatalogue",
+      "defaultFrom": "locale.name or en_GB"
+    },
+    "installIntlFonts": {
+      "type": "boolean",
+      "label": "Install international fonts (~2 MB)",
+      "default": false,
+      "localOnly": true
+    },
+    "studyID": {
+      "type": "string",
+      "label": "Study ID",
+      "localOnly": true,
+      "maxLength": 4,
+      "pattern": "^[A-Za-z0-9]{1,4}$"
+    },
+    "studyIDIgnore": {
+      "type": "array",
+      "label": "Ignored study IDs",
+      "localOnly": true,
+      "items": "string"
+    },
+    "bt_bloodPressure_id": {
+      "type": "string",
+      "label": "bt_bloodPressure_id",
+      "localOnly": true
+    },
+    "bt_bloodPressure_name": {
+      "type": "string",
+      "label": "bt_bloodPressure_name",
+      "localOnly": true
+    },
+    "bt_coreTemperature_id": {
+      "type": "string",
+      "label": "bt_coreTemperature_id",
+      "localOnly": true
+    },
+    "bt_coreTemperature_name": {
+      "type": "string",
+      "label": "bt_coreTemperature_name",
+      "localOnly": true
+    }
+  }
+}

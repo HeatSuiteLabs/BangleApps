@@ -83,7 +83,7 @@ class fiveXSTS {
             }
         case 'sit_stand':{
           if(this.cycleCount < 1){
-            this.refreshScreen('Start','');
+            this.refreshScreen(modHS.t('5sts.start'),'');
           }
           const state = e.mag > this.mean + this.lowerThreshold ? 'above' : e.mag < this.mean - this.lowerThreshold ? 'below' : 'within'; // Corrected condition to ensure mutually exclusive
           const currentTime = Date.now();
@@ -159,7 +159,7 @@ class fiveXSTS {
         mag: this.accel.mag.join(";")
       };
       if(modHS.saveDataToFile('5sts', '5sts', out)){
-        this.refreshScreen(t,'SAVED!!');
+        this.refreshScreen(t,modHS.t('common.saved'));
         setTimeout(()=>{Bangle.setBacklight(0);Bangle.load();},5000);
       }
     }
@@ -178,7 +178,7 @@ function init(){
           let layout = new Layout({
             type: "v",
             c: [ 
-                { type: "txt", font:"10%", wrap: true, fillx: true, label: "Cross Arms and Wait for Watch to Vibrate to Begin", id: "main" },
+                { type: "txt", font:"10%", wrap: true, fillx: true, label: modHS.t("5sts.instructions"), id: "main" },
             ]
         });
         g.clear();

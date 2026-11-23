@@ -54,12 +54,12 @@ function getTcore(id) {
     type: "v", c: [
       {
         type: "h", c: [
-          { type: "txt", font: "12x20:2", label: "Oral Temp", fillx: 1 },
+          { type: "txt", font: "12x20:2", label: modHS.t("bletemp.title"), fillx: 1 },
         ]
       },
       {
         type: "h", c: [
-          { type: "txt", font: "12x20:2", label: "Waiting...", fillx: 1 },
+          { type: "txt", font: "12x20:2", label: modHS.t("common.waiting"), fillx: 1 },
         ]
       }
     ]
@@ -119,7 +119,7 @@ function getTcore(id) {
             type: "v", c: [
               {
                 type: "h", c: [
-                  { type: "txt", font: "12x20:2", label: "Saved!", fillx: 1 }
+                  { type: "txt", font: "12x20:2", label: modHS.t("common.saved"), fillx: 1 }
                 ]
               }
             ]
@@ -134,7 +134,7 @@ function getTcore(id) {
           type: "v", c: [
             {
               type: "h", c: [
-                { type: "txt", font: "12x20:2", label: remaining + " secs", fillx: 1 }
+                { type: "txt", font: "12x20:2", label: modHS.t("bletemp.remaining", { seconds: remaining }), fillx: 1 }
               ]
             },
             {
@@ -166,7 +166,7 @@ function getTcore(id) {
     log("[bletemp] notifications started");
   }).catch(function (e) {
     log("[bletemp] error", e);
-    E.showAlert("error! " + e).then(function () { Bangle.load(); });
+    E.showAlert(modHS.t("bletemp.error", { error: e })).then(function () { Bangle.load(); });
   });
 }
 

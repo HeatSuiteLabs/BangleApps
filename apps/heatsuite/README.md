@@ -90,6 +90,70 @@ Van Laerhoven, K., Hoelzemann, A., Pahmeier, I. et al. Validation of an open-sou
 * [gpssetup](https://banglejs.com/apps/#gpssetup)
 * [recorder](https://banglejs.com/apps/#recorder) (modified in HeatSuite code to incorporate per minute averaging)
 
+## Watch interface translations
+
+The 5STS, oral temperature, blood pressure, body mass, urine and survey interface
+messages use `HSModule.t(key, params)`. English text is stored in
+`heatsuite.lang.en_GB.json`. Survey questions and response options continue to use
+the survey JSON's existing translations.
+
+The helper loads dictionaries on its first use and caches them until the module
+is reloaded. It selects `settings.lang`, then `require("locale").name`, then
+`en_GB`. Missing files or keys fall back to English; unknown keys display the key.
+Placeholders such as `{seconds}` are replaced using the supplied parameters.
+
+### Installing and selecting languages
+
+All interface dictionaries are installed by default. In the installer's **Settings**
+tab, choose the **Default language** and optionally enable **Install international
+fonts (~2 MB)**. This boolean is defined as `installIntlFonts` in
+`settings-definition.json`, defaults to `false`, and is saved locally in
+`heatsuite.settings.json`. The default language is saved as `lang` and also
+controls survey language. The former `languagePacks` selection is ignored.
+
+The installer shows every available language, disabling dictionaries marked
+`"language.requiresIntl": true` until the font option is enabled. Disabling it
+resets an international default language to English. Only enabling this option
+requests the `fontall` dependency; installed dictionaries alone do not request it.
+Survey translations do not automatically request fonts; enable the option for
+deployments that use international survey text.
+Turning the option off does not uninstall fonts that may be used by other apps.
+
+The watch's Language menu combines installed dictionaries listed in
+`heatsuite.languages.json` with the survey's `supported` languages, without duplicates.
+Survey-only languages such as `fr_CA` remain selectable and use English interface
+fallback when no dictionary exists. Labels prefer dictionary names, then survey
+names, then locale codes. International languages are selectable only when font
+support is loaded, including fonts installed by another app. Survey `supported`
+may be an object of locale names or an array of locale codes.
+
+Simplified Chinese uses `zh_CN_INTL` in settings and survey keys;
+the dictionary filename is `heatsuite.lang.zh_CN.json` because the translator
+removes the `_INTL` suffix for file lookup. International interface font rendering
+on task screens is not yet implemented; selecting the pack and installing fonts
+does not yet make Chinese text render correctly on those screens. Survey questions
+and answers retain their existing international font support.
+
+### Adding a translation
+
+1. Copy `heatsuite.lang.en_GB.json` to `heatsuite.lang.<locale>.json` in this
+   directory, for example `heatsuite.lang.fr_FR.json` for French.
+2. Translate text values while preserving keys and placeholders such as
+   `{seconds}`, `{count}` and `{error}`. Placeholders can move within a sentence.
+   Set `"language.name"` to the menu label, for example `"French (France)"`.
+   For international fonts, add `"language.requiresIntl": true`; omit `_INTL`
+   from the filename. The installer assigns the `_INTL` selection code.
+3. Add the locale code to `languages.json`, for example `"fr_FR"`. Keep codes
+   without `_INTL` in this list, matching the dictionary filenames. Each time the
+   installer Settings page loads, it reads the list and dictionaries to build
+   its language options. Add the dictionary to `metadata.json`'s `storage` list
+   so every installation includes it. The `data` wildcard `heatsuite.lang.*.json`
+   also cleans up dictionary files when the app is removed.
+4. Open the installer, enable international fonts if needed, select the default,
+   and upload. Keep non-ASCII dictionary values encoded as JSON Unicode escapes,
+   as in the existing Chinese file. Reopen task screens to check wording,
+   wrapping and fit. Survey questions and answers must be translated separately.
+
 ## Icons
 
 HeatSuite uses icons from [Flaticon.com](https://www.flaticon.com) & [Freepik.com](https://www.freepik.com)
@@ -105,3 +169,17 @@ A full list of peer-reviewed research and conference preceedings using HeatSuite
 ## Creator
 
 [Nicholas Ravanelli, PhD](https://github.com/nravanelli)
+
+
+### Settings menu definition
+
+`settings-definition.json` version 1 supplies the watch menu's defaults, types, bounds,
+choices and conditional fields. `default.json` mirrors its declared defaults for existing
+runtime readers. Keep them consistent when changing the definition. The current managed
+profile scope is only `notifications`; pairing, language and maintenance remain local.
+Loader and dashboard adapters to this definition are separate follow-up work.
+
+Install the complete app metadata package when updating the menu: it includes
+`heatsuite.settingsdef.json` and `heatsuite.languages.json` on the watch. Missing or
+unsupported definitions leave scalar editing unavailable rather than guessing rules.
+Devices, language selection and explicit maintenance actions remain accessible.

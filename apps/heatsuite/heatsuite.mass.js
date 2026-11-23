@@ -57,12 +57,12 @@ function renderWaiting() {
     type: "v", c: [
       {
         type: "h", c: [
-          { type: "txt", font: "12x20:2", label: "Body Mass", fillx: 1 },
+          { type: "txt", font: "12x20:2", label: modHS.t("mass.title"), fillx: 1 },
         ]
       },
       {
         type: "h", c: [
-          { type: "txt", font: "12x20:2", label: "Waiting...", fillx: 1 },
+          { type: "txt", font: "12x20:2", label: modHS.t("common.waiting"), fillx: 1 },
         ]
       }
     ]
@@ -92,7 +92,7 @@ function renderAndSave(reading) {
       },
       {
         type: "h", c: [
-          { type: "txt", font: "12x20:2", label: "Saved!", fillx: 1 }
+          { type: "txt", font: "12x20:2", label: modHS.t("common.saved"), fillx: 1 }
         ]
       },
     ]

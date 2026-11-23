@@ -11,6 +11,11 @@
   var _settingsCache = undefined;
   var _lang;
 
+  // Optional injection keeps the survey library usable without HSModule.
+  function _translate(key, fallback) {
+    return _opts && _opts.translate ? _opts.translate(key) : fallback;
+  }
+
   // --------- small utils ----------
   function _mergeDefined(defaults, opts) {
     var out = {};
@@ -392,7 +397,7 @@
       type: "v",
       c: [
         { type:"img", pad:4, src: require("heatshrink").decompress(atob("ikUwYFCgVJkgMDhMkyVJAwQFCAQNAgESAoQCBwEBBwlIgAFDpNkyAjDkm/5MEBwdf+gUEl/6AoVZkmX/oLClv6pf+DQn1/4+E3//0gFBkACBv/SBYI7D5JiDLJx9CBAR4CAoWQQ4Z9DgAA==")) },
-        { type:"txt", font:"20%", label:"Done!" }
+        { type:"txt", font:"20%", label:_translate("survey.done", "Done!") }
       ]
     });
     _layout.render();
@@ -408,7 +413,7 @@
 
     if (!_survey) {
       _log("No Survey File");
-      E.showAlert("No Survey File Found.").then(function(){ Bangle.showClock(); });
+      E.showAlert(_translate("survey.noFile", "No Survey File Found.")).then(function(){ Bangle.showClock(); });
       return;
     }
     if (!question) { _drawDone(); return; }

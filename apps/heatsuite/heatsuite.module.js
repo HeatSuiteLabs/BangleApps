@@ -1,3 +1,26 @@
+var _translations;
+var _englishTranslations;
+
+// Read dictionaries lazily: background logging does not need interface text.
+function _translate(key, params) {
+    if (!_translations) {
+        var storage = require("Storage");
+        var settings = storage.readJSON("heatsuite.settings.json", true) || {};
+        var lang = settings.lang || require("locale").name || "en_GB";
+        // INTL marks survey font selection, not the dictionary filename.
+        var dictionaryLang = lang.replace(/_INTL$/, "");
+        _englishTranslations = storage.readJSON("heatsuite.lang.en_GB.json", true) || {};
+        _translations = lang === "en_GB" ? _englishTranslations :
+            (storage.readJSON("heatsuite.lang." + dictionaryLang + ".json", true) || {});
+    }
+    var text = _translations[key];
+    if (typeof text !== "string") text = _englishTranslations[key];
+    if (typeof text !== "string") text = key;
+    return text.replace(/\{([a-zA-Z0-9_]+)\}/g, function (match, name) {
+        return params && params[name] !== undefined ? String(params[name]) : match;
+    });
+}
+
 function _requiresPairing(taskId) {
     return taskId === "bloodPressure" || taskId === "coreTemperature";
 }
@@ -325,6 +348,7 @@ function _log(msg) {
     }
   }
 exports = {
+    t: _translate,
     requiresPairing: _requiresPairing,
     getSettings: _getSettings,
     getRecordFile: _getRecordFile,

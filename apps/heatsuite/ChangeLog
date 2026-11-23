@@ -40,3 +40,7 @@
       Added support for the UA1200BLE Blood Pressure Cuff
       BP logging includes device_model name
       `heatsuite.surveylib.js` fixed redundant cache memory use
+0.19: Added multilanguage support for tasks, see README
+      Added standardization for settings-definition.json for integration with HeatSuite Cloud
+      Bundled all interface dictionaries; added optional international font installation and disabled unsupported installer language choices.
+      Preserved survey-only language choices alongside installed interface dictionaries.

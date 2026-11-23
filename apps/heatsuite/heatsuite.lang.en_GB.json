@@ -1,0 +1,23 @@
+{
+  "language.name": "English (UK)",
+  "common.saved": "Saved!",
+  "common.waiting": "Waiting...",
+  "common.errorTitle": "ERROR!",
+  "5sts.instructions": "Cross Arms and Wait for Watch to Vibrate to Begin",
+  "5sts.start": "Start",
+  "bletemp.title": "Oral Temp",
+  "bletemp.remaining": "{seconds} secs",
+  "bletemp.error": "error! {error}",
+  "bp.title": "Blood\nPressure",
+  "bp.waitingFirst": "Waiting.  ",
+  "bp.waitingSecond": "Waiting.. ",
+  "bp.savedCount": "Saved x{count}",
+  "bp.notPaired": "No BP device paired",
+  "bp.pairingError": "BP cuff is not paired. Put cuff in pairing mode and pair in Settings.",
+  "bp.disconnected": "BP disconnected",
+  "bp.timeout": "BP measurement timeout",
+  "bp.truncated": "Truncated BP measurement: {field}",
+  "mass.title": "Body Mass",
+  "survey.done": "Done!",
+  "survey.noFile": "No Survey File Found."
+}
