@@ -147,8 +147,8 @@ and answers retain their existing international font support.
    without `_INTL` in this list, matching the dictionary filenames. Each time the
    installer Settings page loads, it reads the list and dictionaries to build
    its language options. Add the dictionary to `metadata.json`'s `storage` list
-   so every installation includes it. The `data` wildcard `heatsuite.lang.*.json`
-   also cleans up dictionary files when the app is removed.
+   so every installation includes it. The App Loader removes these installed
+   dictionary files when the app is uninstalled.
 4. Open the installer, enable international fonts if needed, select the default,
    and upload. Keep non-ASCII dictionary values encoded as JSON Unicode escapes,
    as in the existing Chinese file. Reopen task screens to check wording,

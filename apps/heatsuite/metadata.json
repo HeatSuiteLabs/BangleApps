@@ -33,7 +33,6 @@
     {"name":"heatsuite.urine.js","url":"heatsuite.urine.js"}
   ],
   "data": [
-    {"wildcard":"heatsuite.lang.*.json"},
     {"name":"heatsuite.settings.json"},
     {"name":"heatsuite.tasks.json"},
     {"name":"heatsuite.survey.json"},
