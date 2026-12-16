@@ -44,3 +44,6 @@
       Added standardization for settings-definition.json for integration with HeatSuite Cloud
       Bundled all interface dictionaries; added optional international font installation and disabled unsupported installer language choices.
       Preserved survey-only language choices alongside installed interface dictionaries.
+0.20: Increased vibration for 5xSTS
+      Added back button for surveys
+      Added `dow` key for tasks.json

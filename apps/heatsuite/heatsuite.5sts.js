@@ -38,7 +38,7 @@ class fiveXSTS {
 
     newData(e) {
         // Add new value to the buffer
-      if(this.currentState !== 'end_test'){
+      if(this.currentState === 'idle'){
         this.movement.push(e.mag);
       }
       if(this.currentState == 'sit_stand'){
@@ -71,20 +71,14 @@ class fiveXSTS {
                       // Transition to movement detection state
                       this.movement = []; //clear for sit/stand test
                       this.currentState = "sit_stand";
-                      Bangle.buzz();
-                      console.log("Transitioning to movement detection state.");
-                      setTimeout(()=>{
-                      Bangle.buzz();
                       this.runTime = Date.now();
-                      },1000);
+                      Bangle.buzz(400);
+                      this.refreshScreen(modHS.t('5sts.start'),'');
                   }
               }
           break;
             }
         case 'sit_stand':{
-          if(this.cycleCount < 1){
-            this.refreshScreen(modHS.t('5sts.start'),'');
-          }
           const state = e.mag > this.mean + this.lowerThreshold ? 'above' : e.mag < this.mean - this.lowerThreshold ? 'below' : 'within'; // Corrected condition to ensure mutually exclusive
           const currentTime = Date.now();
           if (this.lastState == state) {// no change in state!

@@ -834,19 +834,19 @@
     modHS.log("[StudyTask] Func init at " + timenow);
     let notifications = false;
     const tasks = settings.StudyTasks;
+    const now = new Date(timenow * 1000);
+    const tod = now.getHours() * 100 + now.getMinutes();
+    const dow = now.getDay();
     tasks.forEach(task => {
       let key = task.id;
       modHS.log(`[StudyTask] Processing task: ${JSON.stringify(task)}`);
       if (!cache[key]) {
         cache[key] = {};
       }
-      const d = new Date(timenow * 1000);
-      const hours = d.getHours();
-      const minutes = d.getMinutes().toString().padStart(2, "0");
-      const tod = parseInt(`${hours}${minutes}`);
       const lastTaskTime = cache[key].unix || 0;
       const debounceTime = (timenow - lastTaskTime) >= task.debounce;
-      if (task.tod !== undefined && Array.isArray(task.tod) && task.tod.includes(tod) && debounceTime) {
+      const scheduledToday = task.dow === undefined || (Array.isArray(task.dow) && task.dow.includes(dow));
+      if (scheduledToday && Array.isArray(task.tod) && task.tod.includes(tod) && debounceTime) {
         modHS.log(`[StudyTask] Time to notify: ${task}`);
         const taskID = { id: key, time: timenow };
         cache.taskQueue = cache.taskQueue || []; // Ensure taskQueue exists

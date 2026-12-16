@@ -38,6 +38,8 @@ This is a list of current features available when using the HeatSuite Watch Appl
 
 HeatSuite uses a default studyTasks.json - visible and fully editable in the `Tasks` tab when installing HeatSuite on the watch. You can customize this to your liking by following the instructions [in the docs](https://heatsuitelabs.github.io/HeatSuiteDocs/watchapp/watchapp-tasks/). Some specific details are provided in this readme.
 
+In the Tasks editor, add an optional `dow` array alongside `tod` in a task's `heatsuite.tasks.json` entry. For example, `"tod": [900, 1500]` and `"dow": [1, 3, 5]` schedule the task at 09:00 and 15:00 on Mondays, Wednesdays, and Fridays in the watch's local time. Use numbers from `0` (Sunday) through `6` (Saturday). Omit `dow` to allow every day, or use `"dow": []` to disable scheduling for the task. The day filter applies when the widget queues a scheduled task. The task remains available from the app's task list.
+
 ## What do the button colors mean?
 
 ![HeatSuite Main Application](heatsuite_layout.png)

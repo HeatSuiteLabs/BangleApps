@@ -10,7 +10,7 @@ EMASurvey.init({
   translate   : modHS.t,
   getSettings : function(){ return modHS.getSettings(); }, 
   getCache    : function(){ return modHS.getCache(); },    
-  save        : function(k,f,e){ modHS.saveDataToFile(k,f,e); }, 
+  save        : function(k,f,e){ return !!modHS.saveDataToFile(k,f,e); },
   onDone      : function(){ /* optional */ },
   onSave      : function(entry){ /* optional */ },
   onLog       : function(msg){ /* optional */ },

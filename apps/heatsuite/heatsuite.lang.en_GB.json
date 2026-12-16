@@ -19,5 +19,6 @@
   "bp.truncated": "Truncated BP measurement: {field}",
   "mass.title": "Body Mass",
   "survey.done": "Done!",
+  "survey.saveError": "Could not save your answer. Try again.",
   "survey.noFile": "No Survey File Found."
 }

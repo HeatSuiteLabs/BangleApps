@@ -1,0 +1,72 @@
+{
+  "supported": {
+    "en_GB": "English (GB)"
+  },
+  "settings": {
+    "questionFont": "18%",
+    "intlQuestionFont": "Intl:1",
+    "questionPad": 2,
+    "nextButtonFont": "15%",
+    "nextButtonLabel": ">>",
+    "nextButtonColor": "#0f0",
+    "responseHeaderHeight": 30,
+    "responseFontSize": 24,
+    "responseMinFontSize": 14,
+    "intlResponseFontSize": 2,
+    "intlResponseMinFontSize": 1,
+    "responseHeight": 30,
+    "autoFitResponseHeight": true,
+    "fitResponseText": true,
+    "wrapResponseText": true,
+    "responsePad": 4,
+    "responseLineSpacing": 2,
+    "responseMinHeight": 30,
+    "responseMaxHeight": 96,
+    "responseMaxLines": 3,
+    "responseTextColor": "#000",
+    "responsePalette": ["#8BC34A", "#FFEB3B", "#FFB74D", "#EF9A9A", "#90CAF9", "#CE93D8"],
+    "responsePaletteIndex": 0
+  },
+  "questions": [
+    {
+      "key": "back_test_comfort",
+      "text": { "en_GB": "1. Comfort?" },
+      "orderFix": true,
+      "options": {
+        "type": "scroll",
+        "responses": [
+          { "text": { "en_GB": "Comfortable" }, "value": 0 },
+          { "text": { "en_GB": "Uncomfortable" }, "value": 1 }
+        ]
+      }
+    },
+    {
+      "key": "back_test_sensation",
+      "text": { "en_GB": "2. How warm or cool do you feel right now?" },
+      "orderFix": true,
+      "options": {
+        "type": "scroll",
+        "responses": [
+          { "text": { "en_GB": "Cold" }, "value": 0 },
+          { "text": { "en_GB": "Cool" }, "value": 1 },
+          { "text": { "en_GB": "Neutral" }, "value": 2 },
+          { "text": { "en_GB": "Warm" }, "value": 3 },
+          { "text": { "en_GB": "Hot" }, "value": 4 },
+          { "text": { "en_GB": "Very hot" }, "value": 5 }
+        ]
+      }
+    },
+    {
+      "key": "back_test_score",
+      "text": { "en_GB": "3. Heat score?" },
+      "orderFix": true,
+      "options": {
+        "type": "number",
+        "min": 0,
+        "max": 10,
+        "startOpt": 5,
+        "optStep": 1
+      }
+    }
+  ]
+}

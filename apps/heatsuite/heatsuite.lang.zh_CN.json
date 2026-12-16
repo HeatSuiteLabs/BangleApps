@@ -20,5 +20,6 @@
   "bp.truncated": "\u8840\u538b\u6d4b\u91cf\u6570\u636e\u4e0d\u5b8c\u6574\uff1a{field}",
   "mass.title": "\u4f53\u91cd",
   "survey.done": "\u5b8c\u6210\uff01",
+  "survey.saveError": "\u65e0\u6cd5\u4fdd\u5b58\u7b54\u6848\uff0c\u8bf7\u91cd\u8bd5\u3002",
   "survey.noFile": "\u672a\u627e\u5230\u95ee\u5377\u6587\u4ef6\u3002"
 }

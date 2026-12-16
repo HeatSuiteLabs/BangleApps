@@ -5,6 +5,8 @@
   var _opts = null;
   var _survey = null;
   var _QArr = [];
+  var _questionsAsked = [];
+  var _surveyRect;
   var _layout = undefined;
   var _scrollInterval = undefined;
   var _timeoutHandle = undefined;
@@ -211,30 +213,29 @@
     if (_scrollInterval) { clearInterval(_scrollInterval); _scrollInterval = undefined; }
   }
 
-  function _drawScrollingText(text, headerH, ds) {
-    Bangle.appRect = { x:0, y:headerH, w:g.getWidth(), h:g.getHeight()-headerH, x2:g.getWidth()-1, y2:g.getHeight()-1 };
+  function _drawScrollingText(text, left, top, width, headerH, ds) {
     g.reset();
     g.setColor("#000"); g.setBgColor("#FFF");
-    g.clearRect(0, 0, g.getWidth(), headerH);
-    _setResponseFont(text, g.getWidth() - 8, ds);
+    _setResponseFont(text, width - 8, ds);
     var stringWidth = g.stringWidth(text);
-    var screenW = g.getWidth();
     var scrollGap = 30;
-    var textX = (stringWidth > screenW) ? screenW + scrollGap : 0;
+    var textX = 0;
     function draw() {
       g.reset();
       g.setColor("#000"); g.setBgColor("#FFF");
-      g.clearRect(0, 0, g.getWidth(), headerH);
-      _setResponseFont(text, g.getWidth() - 8, ds);
+      g.setClipRect(left, top, left + width - 1, top + headerH - 1);
+      g.clearRect(left, top, left + width - 1, top + headerH - 1);
+      _setResponseFont(text, width - 8, ds);
       g.setFontAlign(-1, 0, 0);
-      g.drawString(text, textX, headerH/2);
+      g.drawString(text, left + textX, top + headerH/2);
+      g.setClipRect(0, 0, g.getWidth()-1, g.getHeight()-1);
       textX -= 5;
-      if (textX < -stringWidth - scrollGap) textX = screenW + scrollGap;
+      if (textX < -stringWidth - scrollGap) textX = width + scrollGap;
       g.flip();
     }
     _clearScroll();
-    if (stringWidth > screenW) _scrollInterval = setInterval(draw, 60);
-    else draw();
+    draw();
+    if (stringWidth > width) _scrollInterval = setInterval(draw, 60);
   }
 
   function _withinTOD(question, now) {
@@ -266,13 +267,39 @@
   }
 
   function _drawResponseOpts(question) {
+    Bangle.setUI();
     g.clear();
     var lang = _languageFor(question);
     var ds = _displaySettings(question);
-    _drawScrollingText((question.text[lang] || ""), ds.responseHeaderHeight, ds);
+    var inlineBack = _questionsAsked.length === 2 && process.env.HWVERSION == 2;
+    Bangle.appRect = _surveyRect;
+    var back = inlineBack ? undefined : _surveyBack();
+    var area = Bangle.appRect;
+    var headerH = inlineBack ? Math.max(24, ds.responseHeaderHeight) : ds.responseHeaderHeight;
+    var responseY = area.y + headerH;
+    var backWidth = inlineBack ? 32 : 0;
+    var backWatch;
+    var responseRect = { x:area.x, y:responseY, w:area.w, h:area.h-headerH,
+      x2:area.x2, y2:area.y2 };
+    Bangle.appRect = responseRect;
     var height = ds.responseHeight;
     var opt = question.options;
     var resStyle = opt.type || undefined;
+
+    function headerTouch(_, touch) {
+      if (touch.y < area.y || touch.y >= responseY) return;
+      // The scroller also accepts touches just above its first visible row.
+      E.stopEventPropagation();
+      if (touch.x >= area.x && touch.x < area.x + backWidth) _goBack();
+    }
+
+    function removeResponseUI() {
+      _clearScroll();
+      if (inlineBack) {
+        Bangle.removeListener("touch", headerTouch);
+        clearWatch(backWatch);
+      }
+    }
     
     switch (resStyle){
         case "number": {
@@ -319,18 +346,19 @@
             }
 
             var initLabel = (units != undefined) ? ("" + currentOpt + units) : currentOpt;
+            var controls = [
+                { type:"btn", font:"15%", label:"<<", fillx:1, cb: optionDown },
+                { type:"txt", font:"15%", label:"  ", fillx:1 },
+                { type:"btn", font:"15%", label:">>", fillx:1, cb: optionUp }
+            ];
+            var rows = [
+                { type:"txt", font:"50%", label:initLabel, fillx:1, id:"response", cb: handleResponse },
+                { type:"h", c: controls }
+            ];
             _layout = new Layout({
                 type: "v",
-                c: [
-                { type:"txt", font:"50%", label:initLabel, fillx:1, id:"response", cb: handleResponse },
-                { type:"h", c: [
-                    { type:"btn", font:"15%", label:"<<", fillx:1, cb: optionDown },
-                    { type:"txt", font:"15%", label:"  ", fillx:1 },
-                    { type:"btn", font:"15%", label:">>", fillx:1, cb: optionUp }
-                ] }
-                ],
-                lazy: true
-            });
+                c: rows
+            }, { back: back, remove: removeResponseUI });
             _layout.render();
             break;
         }
@@ -338,32 +366,31 @@
             var options = opt.responses;
             var scrollBarReserveW = 6;
             if (ds.wrapResponseText) height = _responseHeightForOptions(options, lang, ds, scrollBarReserveW);
-            if (!ds.wrapResponseText && ds.autoFitResponseHeight && options.length < 5) height = Math.floor(Bangle.appRect.h / options.length);
+            if (!ds.wrapResponseText && ds.autoFitResponseHeight && options.length < 5) height = Math.floor(responseRect.h / options.length);
             var contentH = options.length * height;
-            var viewH = Bangle.appRect.h;
+            var viewH = responseRect.h;
             var maxScroll = Math.max(0, contentH - viewH);
             var hasScrollBar = maxScroll > 0;
             var scrollBarW = hasScrollBar ? scrollBarReserveW : 0;
             var scroller;
             function drawScrollBar() {
                 if (!hasScrollBar) return;
-                var x = Bangle.appRect.x2 - scrollBarW + 1;
-                var y = Bangle.appRect.y;
-                var h = Bangle.appRect.h;
+                var x = responseRect.x2 - scrollBarW + 1;
+                var y = responseRect.y;
+                var h = responseRect.h;
                 var thumbH = Math.max(8, Math.floor(h * viewH / contentH));
                 var thumbTravel = h - thumbH;
                 var scroll = scroller && scroller.scroll ? scroller.scroll : 0;
                 scroll = E.clip(scroll, 0, maxScroll);
                 var thumbY = y + Math.floor((scroll / maxScroll) * thumbTravel);
-                g.reset();
                 g.setColor("#bbb");
-                g.fillRect(x, y, Bangle.appRect.x2, Bangle.appRect.y2);
+                g.fillRect(x, y, responseRect.x2, responseRect.y2);
                 g.setColor("#333");
-                g.fillRect(x, thumbY, Bangle.appRect.x2, thumbY + thumbH - 1);
+                g.fillRect(x, thumbY, responseRect.x2, thumbY + thumbH - 1);
             }
             function drawItem(idx, r) {
                 var optionText = _responseText(options[idx], lang);
-                g.reset();
+                g.setClipRect(responseRect.x, responseRect.y, responseRect.x2, responseRect.y2);
                 g.setColor(_responseBgColor(options[idx], idx, ds));
                 g.fillRect(r.x, r.y, r.x+r.w-1, r.y+r.h-1);
                 g.setColor(options[idx].color || ds.responseTextColor);
@@ -384,10 +411,23 @@
                 _surveyResponse(cbString);
             }
 
-            scroller = E.showScroller({ h: height, c: options.length, draw: drawItem, select: selectItem });
+            scroller = E.showScroller({ h: height, c: options.length,
+              back: back, remove: removeResponseUI, draw: drawItem, select: selectItem });
             break;
         }
     }
+    if (inlineBack) {
+      var x = area.x + (backWidth >> 1);
+      var y = area.y + (headerH >> 1);
+      g.reset();
+      g.setBgColor("#FFF").clearRect(area.x, area.y, area.x + backWidth - 1, responseY - 1);
+      g.setColor("#D00").fillPoly([
+        x-9,y, x-1,y-8, x-1,y-3, x+8,y-3, x+8,y+3, x-1,y+3, x-1,y+8
+      ]);
+      Bangle.prependListener("touch", headerTouch);
+      backWatch = setWatch(_goBack, BTN1, { repeat:true, edge:"rising" });
+    }
+    _drawScrollingText((question.text[lang] || ""), area.x + backWidth, area.y, area.w - backWidth, headerH, ds);
   }
 
   function _drawDone() {
@@ -407,9 +447,27 @@
     }, 500);
   }
 
-  function _drawSurveyLayout(question) {
+  function _goBack() {
+    if (_questionsAsked.length !== 2) return;
+    var current = _questionsAsked.pop();
+    if (!current.fromFollowup) _QArr.unshift(current.question);
+    _drawSurveyLayout(_questionsAsked[0].question, false, true);
+  }
+
+  function _surveyBack() {
+    if (_questionsAsked.length !== 2) return;
+    // Reserve the widget strip so the firmware draws its standard red Back arrow.
+    if (!global.WIDGETS) global.WIDGETS = {};
+    if (!_surveyRect.y) Bangle.appRect = { x:_surveyRect.x, y:24, w:_surveyRect.w,
+      h:_surveyRect.h-24, x2:_surveyRect.x2, y2:_surveyRect.y2 };
+    return _goBack;
+  }
+
+  function _drawSurveyLayout(question, fromFollowup, revisiting) {
     _queueTimeout();
     _clearScroll();
+    Bangle.setUI();
+    Bangle.appRect = _surveyRect;
 
     if (!_survey) {
       _log("No Survey File");
@@ -418,9 +476,13 @@
     }
     if (!question) { _drawDone(); return; }
 
-    var now = new Date();
-    if (!_withinTOD(question, now)) { _drawSurveyLayout(_QArr.shift()); return; }
-    if (question.oncePerDay && _alreadyAskedToday(question, now)) { _drawSurveyLayout(_QArr.shift()); return; }
+    if (!revisiting) {
+      var now = new Date();
+      if (!_withinTOD(question, now)) { _drawSurveyLayout(_QArr.shift()); return; }
+      if (question.oncePerDay && _alreadyAskedToday(question, now)) { _drawSurveyLayout(_QArr.shift()); return; }
+      if (_questionsAsked.length === 2) _questionsAsked.shift();
+      _questionsAsked.push({ question: question, fromFollowup: fromFollowup });
+    }
 
     _buzz(100);
     g.clear(); g.reset();
@@ -440,7 +502,7 @@
       cb: function(){ _drawResponseOpts(question); }
     });
 
-    _layout = new Layout(out);
+    _layout = new Layout(out, { back: _surveyBack() });
     _layout.render();
   }
 
@@ -449,8 +511,17 @@
     var entry = { key: arr[0], resp: arr[1], value: arr[2] };
 
     if (_opts && _opts.save) {
-      try { _opts.save('survey', 'survey', entry); }
+      var saved = false;
+      try { saved = _opts.save('survey', 'survey', entry) !== false; }
       catch(e){ _log("save() error: " + e); }
+      if (!saved) {
+        var question = _questionsAsked[_questionsAsked.length - 1].question;
+        _clearScroll();
+        E.showAlert(_translate("survey.saveError", "Could not save your answer. Try again.")).then(function() {
+          _drawResponseOpts(question);
+        });
+        return;
+      }
     }
     if (_opts && _opts.onSave) _opts.onSave(entry);
 
@@ -460,7 +531,7 @@
       for (i = 0; i < _survey.questions.length; i++) {
         if (_survey.questions[i].key === nextKey) { followup = _survey.questions[i]; break; }
       }
-      _drawSurveyLayout(followup);
+      _drawSurveyLayout(followup, true);
     } else {
       _drawSurveyLayout(_QArr.shift());
     }
@@ -482,6 +553,8 @@
   function start() {
     var s = _settings();
     _lang = (s.lang || require("locale").name || "en_GB");
+    _questionsAsked = [];
+    _surveyRect = Bangle.appRect;
     _queueTimeout();
     _drawSurveyLayout(_QArr.shift());
   }
